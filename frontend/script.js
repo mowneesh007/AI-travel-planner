@@ -35,6 +35,69 @@ function scrollTo(id) {
 /* scroll-reveal removed — single hero entrance animation only */
 
 /* ============================================================
+   HERO MAP (Leaflet + CartoDB Positron — no API key needed)
+   ============================================================ */
+const DESTINATIONS_MAP = [
+  { name: 'Paris',     coords: [48.8566,  2.3522],   place: 'Paris, France',      coord: '48.8566°N · 2.3522°E' },
+  { name: 'Bali',      coords: [-8.3405, 115.0920],  place: 'Bali, Indonesia',    coord: '8.3405°S · 115.0920°E' },
+  { name: 'Tokyo',     coords: [35.6762, 139.6503],  place: 'Tokyo, Japan',       coord: '35.6762°N · 139.6503°E' },
+  { name: 'Santorini', coords: [36.3932,  25.4615],  place: 'Santorini, Greece',  coord: '36.3932°N · 25.4615°E' },
+  { name: 'New York',  coords: [40.7128, -74.0060],  place: 'New York, USA',      coord: '40.7128°N · 74.0060°W' },
+];
+
+function initHeroMap() {
+  if (!document.getElementById('heroMap') || typeof L === 'undefined') return;
+
+  const map = L.map('heroMap', {
+    zoomControl: false,
+    scrollWheelZoom: false,
+    attributionControl: true,
+  });
+
+  /* CartoDB Positron — clean minimal tiles, no key needed */
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
+    subdomains: 'abcd',
+    maxZoom: 19,
+  }).addTo(map);
+
+  /* Zoom control — bottom-right */
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+  /* Track zoom level in footer label */
+  map.on('zoomend', () => {
+    const zl = document.getElementById('mapZoomLabel');
+    if (zl) zl.textContent = `ZOOM ${map.getZoom()}`;
+  });
+
+  /* Add markers */
+  const bounds = [];
+  DESTINATIONS_MAP.forEach((d) => {
+    const icon = L.divIcon({
+      className: '',
+      html: `<div class="map-pin"><div class="mp-dot"></div><span class="mp-label">${d.name}</span></div>`,
+      iconSize: [110, 20],
+      iconAnchor: [4, 4],
+    });
+
+    const marker = L.marker(d.coords, { icon }).addTo(map);
+    bounds.push(d.coords);
+
+    /* clicking a pin fills destination and updates coord annotation */
+    marker.on('click', () => {
+      fillDestination(d.place);
+      const coordEl = document.getElementById('heroCoord');
+      if (coordEl) coordEl.textContent = d.coord;
+    });
+  });
+
+  /* Fit all markers with padding */
+  map.fitBounds(bounds, { padding: [32, 32] });
+}
+
+document.addEventListener('DOMContentLoaded', initHeroMap);
+
+/* ============================================================
    DEFAULT DATES
    ============================================================ */
 (function setDefaultDates() {
@@ -51,29 +114,21 @@ function scrollTo(id) {
 })();
 
 /* ============================================================
-   DESTINATION QUICK-FILL (from destination cards)
+   DESTINATION FILL — from hero search or destination cards
    ============================================================ */
 function fillDestination(place) {
   const input = document.getElementById('destination');
   if (!input) return;
   input.value = place;
   scrollTo('planner');
-  input.focus();
-  input.classList.add('input-highlight');
-  setTimeout(() => input.classList.remove('input-highlight'), 1600);
+  setTimeout(() => { input.focus(); input.select(); }, 400);
 }
 
-// Add a brief highlight style
-const highlightStyle = document.createElement('style');
-highlightStyle.textContent = `
-  .input-highlight {
-    border-color: var(--primary) !important;
-    box-shadow: 0 0 0 4px rgba(79,70,229,.2) !important;
-    background: var(--primary-light) !important;
-    transition: all .3s ease !important;
-  }
-`;
-document.head.appendChild(highlightStyle);
+function heroSearchGo() {
+  const val = document.getElementById('heroSearch')?.value.trim();
+  if (val) fillDestination(val);
+  else scrollTo('planner');
+}
 
 /* ============================================================
    FORM SUBMISSION
